@@ -15,6 +15,7 @@ export type StudyTurn = {
   id: string; requirement: string; kind: StudyKind; libraryId: string; libraryName: string; sources: string[]
 }
 const THREAD_KEY = 'zhixue-study-thread-v1'
+const HISTORY_KEY = 'zhixue-study-history-v1'
 const REQUEST_KEY = 'zhixue-study-request-v1'
 export const CLOZE_FROM_MNEMONIC = '把这段口诀的关键动作挖空考我'
 
@@ -29,19 +30,41 @@ export function studyIntent(text: string, previous?: StudyKind): StudyKind {
   return 'reply'
 }
 
-export function readStudyThread(): StudyTurn[] {
-  try {
-    const value = JSON.parse(sessionStorage.getItem(learningStorageKey(THREAD_KEY)) ?? '[]')
-    return Array.isArray(value) ? value.filter(item =>
-      item && typeof item.id === 'string' && /^[a-f0-9]{32}$/.test(item.id) &&
-      typeof item.requirement === 'string' && typeof item.libraryId === 'string' &&
-      typeof item.libraryName === 'string' && Array.isArray(item.sources)
-    ).slice(-12) : []
-  } catch { return [] }
+export type StudyThread = { id: string; turns: StudyTurn[] }
+export type StudyHistory = { activeId: string | null; threads: StudyThread[] }
+
+function validTurns(value: unknown): StudyTurn[] {
+  return Array.isArray(value) ? value.filter(item =>
+    item && typeof item.id === 'string' && /^[a-f0-9]{32}$/.test(item.id) &&
+    typeof item.requirement === 'string' && typeof item.libraryId === 'string' &&
+    typeof item.libraryName === 'string' &&
+    ['single_choice', 'mnemonic', 'cloze', 'reply'].includes(item.kind) &&
+    Array.isArray(item.sources) && item.sources.every((source: unknown) => typeof source === 'string')
+  ) : []
 }
 
-export function storeStudyThread(turns: StudyTurn[]) {
-  try { sessionStorage.setItem(learningStorageKey(THREAD_KEY), JSON.stringify(turns)) } catch { /* Keep the thread in memory. */ }
+export function readStudyHistory(): StudyHistory {
+  try {
+    const value = JSON.parse(localStorage.getItem(learningStorageKey(HISTORY_KEY)) ?? 'null')
+    if (Array.isArray(value?.threads)) {
+      const threads: StudyThread[] = []
+      for (const entry of value.threads) {
+        if (!entry || typeof entry.id !== 'string') continue
+        const turns = validTurns(entry.turns)
+        if (turns.length) threads.push({ id: entry.id, turns })
+      }
+      return { threads, activeId: threads.some(thread => thread.id === value.activeId) ? value.activeId : null }
+    }
+  } catch { /* The previous session may still contain the conversation. */ }
+  try {
+    const turns = validTurns(JSON.parse(sessionStorage.getItem(learningStorageKey(THREAD_KEY)) ?? '[]'))
+    if (turns.length) return { activeId: turns[0].id, threads: [{ id: turns[0].id, turns }] }
+  } catch { /* No usable conversation in this browser session. */ }
+  return { activeId: null, threads: [] }
+}
+
+export function storeStudyHistory(history: StudyHistory) {
+  try { localStorage.setItem(learningStorageKey(HISTORY_KEY), JSON.stringify(history)) } catch { /* Keep the history in memory. */ }
 }
 
 let pending: { signature: string; id: string } | undefined

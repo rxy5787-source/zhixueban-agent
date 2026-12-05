@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
 
-type IconName = 'today' | 'libraries' | 'reports' | 'profile' | 'chevron' | 'arrow' | 'send' | 'play' | 'close' | 'check' | 'target' | 'clock' | 'info' | 'leaf' | 'spark' | 'plus' | 'file' | 'folder' | 'search' | 'back' | 'settings'
+type IconName = 'today' | 'libraries' | 'reports' | 'profile' | 'chevron' | 'arrow' | 'send' | 'play' | 'close' | 'check' | 'target' | 'clock' | 'info' | 'leaf' | 'spark' | 'plus' | 'file' | 'folder' | 'search' | 'back' | 'settings' | 'sidebar'
 export function Icon({ name, size = 22, className = '', style }: { name: IconName; size?: number; className?: string; style?: CSSProperties }) {
   const paths: Record<IconName, ReactNode> = {
+    sidebar: <><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M9 5v14"/></>,
     plus: <path d="M12 5v14M5 12h14"/>,
     file: <><path d="M5 3h9l5 5v13H5Z"/><path d="M14 3v6h5M8 13h8m-8 4h6"/></>,
     folder: <path d="M3 6h7l2 3h9v11H3Zm0 3V5h7l2 2h9v2"/>,

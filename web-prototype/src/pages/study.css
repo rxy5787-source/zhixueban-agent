@@ -20,10 +20,9 @@
 .study-evidence figure { margin: 0 0 10px; padding: 8px 10px; border-left: 2px solid var(--color-line); background: var(--color-panel); overflow-wrap: anywhere; }
 .study-evidence blockquote { margin: 0 0 4px; line-height: 1.6; white-space: pre-wrap; }
 .study-evidence figcaption { color: var(--color-muted); }
-.study-actions, .study-suggestions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.study-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .study-actions { margin-top: 12px; }
 .study-actions .secondary-button { min-height: 38px; width: auto; padding: 8px 10px; font-size: 12px; }
-.study-suggestions button { min-height: 34px; padding: 5px 10px; border-radius: 14px; background: var(--color-panel); color: var(--color-primary); border: 1px solid var(--color-line); font-size: 12px; }
 .study-blank { display: grid; gap: 6px; margin: 0 0 12px; font-size: 14px; }
 .study-blank p { line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .study-blank .text-field { min-width: 0; width: 100%; }

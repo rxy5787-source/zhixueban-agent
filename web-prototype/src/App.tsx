@@ -18,7 +18,7 @@ import { ProfilePage } from './pages/ProfilePage'
 import { loadProfileSettings, preferredRequirements, saveProfileSettings } from './api/profileSettings'
 import type { ProfileSettings } from './api/profileSettings'
 import type { SelectedFile } from './pages/HomePage'
-import { continueStudy, readStudyThread, storeStudyThread, studyIntent } from './api/study'
+import { continueStudy, readStudyHistory, storeStudyHistory, studyIntent } from './api/study'
 import type { StudyTurn } from './api/study'
 import { BookshelfPage, FileBadge, LibraryDetailPage } from './pages/LibraryPage'
 import { readRoute, STUDY_HASH } from './routes'
@@ -68,12 +68,13 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
   const [libraryError, setLibraryError] = useState('')
   const [libraryRead, setLibraryRead] = useState<{ loading: boolean; error: string }>({ loading: true, error: '' })
   const [studyEnabled, setStudyEnabled] = useState(false)
-  const [studyTurns, setStudyTurns] = useState(readStudyThread)
+  const [studyHistory, setStudyHistory] = useState(readStudyHistory)
+  const studyTurns = studyHistory.threads.find(thread => thread.id === studyHistory.activeId)?.turns ?? []
   const [missingStudyTasks, setMissingStudyTasks] = useState<ReadonlySet<string>>(() => new Set())
   const markStudyTaskMissing = useCallback((id: string) => {
     setMissingStudyTasks(previous => previous.has(id) ? previous : new Set([...previous, id]))
   }, [])
-  const [targetId, setTargetId] = useState(()=>uploadDraft()?.libraryId ?? readStudyThread().at(-1)?.libraryId ?? 'sql')
+  const [targetId, setTargetId] = useState(()=>uploadDraft()?.libraryId ?? studyTurns.at(-1)?.libraryId ?? 'sql')
   useEffect(() => {
     const controller = new AbortController()
     api<{ studyChat: boolean }>('/api/study-capabilities', { signal: controller.signal })
@@ -81,7 +82,7 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
       .catch(() => {})
     return () => controller.abort()
   }, [])
-  useEffect(() => { storeStudyThread(studyTurns) }, [studyTurns])
+  useEffect(() => { storeStudyHistory(studyHistory) }, [studyHistory])
   const [files, setFiles] = useState<SelectedFile[]>([])
   const [requirement, setRequirement] = useState(()=>uploadDraft()?.requirements ?? '')
   const [feedback, setFeedback] = useState(()=>uploadDraft() ? '发现未完成的上传，请重新选择原文件后继续。' : '')
@@ -197,12 +198,13 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
     navigate('home'); setNotice('出题草稿已清空，已保存题库保留')
   }
 
-  function newStudyThread() {
-    if (submitting) return
-    setStudyTurns([])
-    setMissingStudyTasks(new Set())
+  function switchStudyThread(id: string | null) {
+    if (submitting || (id !== null && id === studyHistory.activeId)) return
+    if ((files.length || requirement.trim()) && !window.confirm('切换对话会清空尚未发送的内容。继续吗？')) return
     clearDraft()
-    setNotice('已开启新对话')
+    setStudyHistory(previous => ({ ...previous, activeId: id }))
+    const previousTurn = studyHistory.threads.find(thread => thread.id === id)?.turns.at(-1)
+    if (previousTurn) setTargetId(previousTurn.libraryId)
   }
   function selectFiles(selected: File[]) {
     if (!selected.length) return
@@ -297,7 +299,12 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
 
   async function retryStudyTurn(id: string) {
     const result = await api<{ taskId: string }>(`/api/generation-tasks/${id}/retry`, { method: 'POST' })
-    setStudyTurns(previous => previous.map(turn => turn.id === id ? { ...turn, id: result.taskId } : turn))
+    setStudyHistory(previous => ({
+      ...previous,
+      threads: previous.threads.map(thread => thread.turns.some(turn => turn.id === id) ? {
+        ...thread, turns: thread.turns.map(turn => turn.id === id ? { ...turn, id: result.taskId } : turn),
+      } : thread),
+    }))
     rememberTask(result.taskId)
     refreshTasks()
   }
@@ -370,7 +377,15 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
       if (inStudy && request.kind === 'material') {
         const turn: StudyTurn = { id: result.taskId, requirement: message, kind: studyKind, ...library,
           sources: parent?.sources ?? files.map(file => file.name) }
-        setStudyTurns(previous => [...previous.filter(item => item.id !== turn.id), turn].slice(-12))
+        const threadId = studyHistory.activeId ?? turn.id
+        setStudyHistory(previous => {
+          const thread = previous.threads.find(item => item.id === threadId)
+          const turns = thread?.turns ?? []
+          return { activeId: threadId, threads: [
+            { id: threadId, turns: [...turns.filter(item => item.id !== turn.id), turn] },
+            ...previous.threads.filter(item => item.id !== threadId),
+          ] }
+        })
         rememberTask(result.taskId)
         refreshTasks()
         if (window.location.hash !== STUDY_HASH) setNotice('已提交学习任务，可回学习对话查看这轮结果。')
@@ -419,7 +434,8 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
               studyEnabled={studyEnabled} turns={studyTurns} contextTurn={contextTurn}
               missingTasks={missingStudyTasks} onMissingTask={markStudyTaskMissing}
               submitting={!!submitting} uploadPercent={uploadPercent} uploadDetail={uploadDetail} revision={contentRevision}
-              onNewThread={newStudyThread} onOpenTask={openTask} onRetry={retryStudyTurn} onSaved={refreshLibraries}
+              history={studyHistory} onSwitchThread={switchStudyThread}
+              onOpenTask={openTask} onRetry={retryStudyTurn} onSaved={refreshLibraries}
               onFiles={selectFiles} onRemove={id=>{setFiles(previous=>previous.filter(file=>file.id!==id));setFeedback('')}}
               onRequirement={value => { setRequirement(value); setFeedback('') }} onTarget={()=>setPanel({type:'target'})} onGenerate={()=>void generate()}
               onRecent={() => latest ? openTask(latest) : openTasks()}/>
