@@ -411,9 +411,10 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
     <div className="phone-frame"><div className="mobile-app mobile-app--handbook">
       <div className="app-content" inert={panel !== null} aria-hidden={panel ? true : undefined}>
         <header className="app-header">
-          <button type="button" className="app-brand" aria-label={onlineTrial ? '知学伴 · 关于在线出题' : '知学伴 · 关于本机出题'} onClick={() => setPanel({ type: 'demo' })}>
+          {route.study ? <a className="task-entry study-home-link" href="#home"><Icon name="back" size={17}/>首页</a>
+          : <button type="button" className="app-brand" aria-label={onlineTrial ? '知学伴 · 关于在线出题' : '知学伴 · 关于本机出题'} onClick={() => setPanel({ type: 'demo' })}>
             <span className="handbook-brand-mark"><Icon name="libraries" size={20}/></span><strong>知学伴</strong>
-          </button>
+          </button>}
           <div className="header-actions">
             {accountAction}
             {!route.practicing && <button className="task-entry" onClick={openTasks}>

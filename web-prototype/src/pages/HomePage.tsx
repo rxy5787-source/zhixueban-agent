@@ -80,16 +80,10 @@ export function HomePage(props: Props) {
     </>}
     <div className={`home-page page-enter${hasThread ? ' study-home' : ''}`}>
       <header className="study-thread-header">
-        <div>
-          <div className="study-thread-navigation">
-            <button ref={historyToggle} type="button" className="study-history-icon"
-              aria-label="对话记录" aria-expanded={historyOpen} aria-controls={historyOpen ? 'study-history' : undefined}
-              title="对话记录" onClick={() => setHistoryOpen(open => !open)}><Icon name="sidebar" size={19}/></button>
-            <a className="back-link" href="#home"><Icon name="back" size={17}/>首页</a>
-          </div>
-          <h1>学习对话</h1>
-          {hasThread && <small>{latest.libraryName}</small>}
-        </div>
+        <h1 className="sr-only">学习对话</h1>
+        <button ref={historyToggle} type="button" className="study-history-icon"
+          aria-label="对话记录" aria-expanded={historyOpen} aria-controls={historyOpen ? 'study-history' : undefined}
+          title="对话记录" onClick={() => setHistoryOpen(open => !open)}><Icon name="sidebar" size={19}/></button>
         <button className="archive-link" onClick={props.onRecent}><Icon name="clock" size={16}/>最近出题</button>
       </header>
       {hasThread ? <section className="study-thread" aria-label="对话记录">
