@@ -427,7 +427,7 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
           {route.destination === 'home' && (route.taskId || (route.study && submitting && (!studyEnabled || submitting === 'exam')) ? (
             <GenerationPage taskId={route.taskId} uploadPercent={uploadPercent} uploadDetail={uploadDetail} submittingExam={submitting === 'exam'}
               libraryTitle={target?.title ?? ''} practicing={!!route.practicing} revision={contentRevision}
-              onBack={() => navigate('home')} onTask={openTask} onPractice={togglePractice}
+              onBack={openStudy} onTask={openTask} onPractice={togglePractice}
               onLibrary={id => navigate('libraries',id)} onSaved={refreshLibraries}
               onRemoveQuestion={(question,libraryName)=>manageItem({kind:'question',id:question.id,label:question.prompt,libraryId:question.libraryId,libraryName})}/>
           ) : route.study ? (

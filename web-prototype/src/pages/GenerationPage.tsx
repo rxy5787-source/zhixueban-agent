@@ -72,7 +72,7 @@ export function GenerationPage({taskId,uploadPercent,uploadDetail,submittingExam
   if(task?.libraryDeleted)return <div className="generation-page page-enter"><h1>知识库已移入回收站</h1><p className="page-description">恢复「{task.libraryName}」后，可以继续查看这个任务和题目。</p><button className="primary-button" onClick={()=>onLibrary()}>前往知识库<Icon name="arrow" size={18}/></button></div>
   if(task?.removedSet)return <div className="generation-page page-enter"><h1>题目集已移入回收站</h1><p className="page-description">可以在书架的回收站恢复题目集。</p><button className="primary-button" onClick={()=>onLibrary()}>前往知识库<Icon name="arrow" size={18}/></button></div>
   if(task?.study)return <div className="generation-page page-enter">
-    <button className="back-link" onClick={onBack}><Icon name="back" size={18}/>回到首页</button>
+    <button className="back-link" onClick={onBack}><Icon name="back" size={18}/>返回学习对话</button>
     <h1>学习结果</h1><p className="page-description">{task.libraryName}</p>
     {task.study.result ? <StudyResultCard key={task.taskId} task={task} onSaved={onSaved}/> :
       <p className={task.error || error ? 'generation-error' : 'live-stage'} role="status">{error || task.error || (task.study.hidden ? '内容已移入回收站。' : task.stage)}</p>}
@@ -84,7 +84,7 @@ export function GenerationPage({taskId,uploadPercent,uploadDetail,submittingExam
   const phaseSeconds = running && lastPhase && lastPhase.stage === task?.stage
     ? Math.max(0, Math.floor(Date.now() / 1000 - lastPhase.created)) : null
   return <div className="generation-page page-enter">
-    <button className="back-link" onClick={onBack} disabled={!taskId}><Icon name="back" size={18}/>{running ? '回到首页，任务继续' : '回到首页'}</button>
+    <button className="back-link" onClick={onBack} disabled={!taskId}><Icon name="back" size={18}/>{running ? '返回学习对话，任务继续' : '返回学习对话'}</button>
     <header className="generation-intro">
       <span className="handbook-tag">学习手帐</span>
       <h1>{error && !task ? '暂时无法读取任务' : finished ? canPractice || !!task?.acceptedQuestionCount ? '本次出题结果' : '本次没有可练习的题目' : '正在准备你的练习'}</h1>
