@@ -102,43 +102,48 @@ export function HomePage(props: Props) {
             }}
             onPrompt={turn.id === context?.id && !props.requirement.trim() ? suggest : undefined}/>)}
       </section> : <p className="study-intro">添加学习资料，再告诉知学伴你想怎么学。</p>}
-      <form className="composer study-composer" aria-label={props.studyEnabled ? '发送学习要求' : '出题'} onSubmit={event => { event.preventDefault(); props.onGenerate() }}>
-        {context && <p className="study-context"><Icon name="file" size={14}/> 沿用 {context.sources.join('、')}</p>}
-        <div className="composer-input">
-          <label htmlFor="generation-requirement">{props.studyEnabled ? '你想怎么学？' : '出题要求'}</label>
-          <textarea ref={input} id="generation-requirement" value={props.requirement} maxLength={600} disabled={props.submitting}
-            enterKeyHint={props.studyEnabled ? 'send' : 'enter'}
-            placeholder={context ? '继续追问，例如：把刚才的口诀改短一点' : props.studyEnabled ? '例如：解释这份资料，或者生成练习题' : '例如：根据这份资料出 5 道选择题'}
-            onKeyDown={event => {
-              if (!props.studyEnabled || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
-              event.preventDefault()
-              if (!props.submitting) event.currentTarget.form?.requestSubmit()
-            }}
-            onChange={event => props.onRequirement(event.target.value)}/>
-        </div>
-        {props.files.length > 0 && <ul className="attached-files" aria-label="已选择的本机文件">{props.files.map(file => <li key={file.id}>
-          <span className="attachment-icon"><Icon name="file" size={17}/></span>
-          <strong className="attachment-name" title={file.name}>{file.name}</strong>
-          <button type="button" disabled={props.submitting} aria-label={`移除 ${file.name}`} onClick={() => props.onRemove(file.id)}><Icon name="close" size={16}/></button>
-        </li>)}</ul>}
-        <div className="composer-tools">
-          <button type="button" disabled={props.submitting} className="add-file-button" aria-label="添加学习资料" title="添加学习资料" onClick={() => fileInput.current?.click()}>
-            <Icon name="plus" size={18}/>
-          </button>
-          <input ref={fileInput} type="file" hidden multiple accept=".docx,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt" aria-label="选择知识文件" onChange={event => { props.onFiles(Array.from(event.target.files ?? [])); event.target.value = '' }}/>
-          <button type="button" disabled={props.submitting} className="archive-target" aria-label={`归档知识库：${props.libraryTitle}`} title={`归档知识库：${props.libraryTitle}`} onClick={props.onTarget}>
-            <Icon name="folder" size={17}/>
-            <span className="archive-target-copy"><small>归档到</small><strong>{props.libraryTitle}</strong></span>
-            <Icon name="chevron" size={13}/>
-          </button>
-          <button className="send-button" type="submit" aria-label={props.studyEnabled ? '发送学习要求' : '开始生成题目'}
-            title={props.studyEnabled ? '发送学习要求' : '开始生成题目'} disabled={props.submitting || (!props.files.length && !props.requirement.trim())}>
-            <Icon name="send" size={18}/>
-          </button>
-        </div>
-        {props.submitting && <p className="study-context" role="status">{props.uploadDetail || '正在提交学习任务…'}{props.uploadPercent !== null ? ` · ${props.uploadPercent}%` : ''}</p>}
-        {props.feedback && <p className="generation-error" role="alert">{props.feedback}</p>}
-      </form>
+      <div className="study-composer-area">
+        {context && <p className="study-context study-composer-context" id="study-composer-context">
+          <Icon name="file" size={14}/> <span title={context.sources.join('、')}>沿用 {context.sources.join('、')}</span>
+        </p>}
+        <form className="composer study-composer" aria-label={props.studyEnabled ? '发送学习要求' : '出题'} onSubmit={event => { event.preventDefault(); props.onGenerate() }}>
+          <div className="composer-input">
+            <label className="sr-only" htmlFor="generation-requirement">{props.studyEnabled ? '你想怎么学？' : '出题要求'}</label>
+            <textarea ref={input} id="generation-requirement" value={props.requirement} maxLength={600} disabled={props.submitting}
+              aria-describedby={context ? 'study-composer-context' : undefined}
+              enterKeyHint={props.studyEnabled ? 'send' : 'enter'}
+              placeholder={context ? '继续追问…' : props.studyEnabled ? '你想怎么学？' : '输入出题要求'}
+              onKeyDown={event => {
+                if (!props.studyEnabled || event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing || event.keyCode === 229) return
+                event.preventDefault()
+                if (!props.submitting) event.currentTarget.form?.requestSubmit()
+              }}
+              onChange={event => props.onRequirement(event.target.value)}/>
+          </div>
+          {props.files.length > 0 && <ul className="attached-files" aria-label="已选择的本机文件">{props.files.map(file => <li key={file.id}>
+            <span className="attachment-icon"><Icon name="file" size={17}/></span>
+            <strong className="attachment-name" title={file.name}>{file.name}</strong>
+            <button type="button" disabled={props.submitting} aria-label={`移除 ${file.name}`} onClick={() => props.onRemove(file.id)}><Icon name="close" size={16}/></button>
+          </li>)}</ul>}
+          <div className="composer-tools">
+            <button type="button" disabled={props.submitting} className="add-file-button" aria-label="添加学习资料" title="添加学习资料" onClick={() => fileInput.current?.click()}>
+              <Icon name="plus" size={18}/>
+            </button>
+            <input ref={fileInput} type="file" hidden multiple accept=".docx,.pdf,.png,.jpg,.jpeg,.webp,.bmp,.txt" aria-label="选择知识文件" onChange={event => { props.onFiles(Array.from(event.target.files ?? [])); event.target.value = '' }}/>
+            <button type="button" disabled={props.submitting} className="archive-target" aria-label={`归档知识库：${props.libraryTitle}`} title={`归档知识库：${props.libraryTitle}`} onClick={props.onTarget}>
+              <Icon name="folder" size={17}/>
+              <span className="archive-target-copy"><small>归档到</small><strong>{props.libraryTitle}</strong></span>
+              <Icon name="chevron" size={13}/>
+            </button>
+            <button className="send-button" type="submit" aria-label={props.studyEnabled ? '发送学习要求' : '开始生成题目'}
+              title={props.studyEnabled ? '发送学习要求' : '开始生成题目'} disabled={props.submitting || (!props.files.length && !props.requirement.trim())}>
+              <Icon name="send" size={18}/>
+            </button>
+          </div>
+          {props.submitting && <p className="study-context" role="status">{props.uploadDetail || '正在提交学习任务…'}{props.uploadPercent !== null ? ` · ${props.uploadPercent}%` : ''}</p>}
+          {props.feedback && <p className="generation-error" role="alert">{props.feedback}</p>}
+        </form>
+      </div>
       {!hasThread && <p className="composer-hint">支持 Word、PDF、图片和 TXT{onlineTrial && <><br/>资料保存在试用服务器，请勿上传敏感文件。</>}</p>}
       <div ref={bottom}/>
     </div>

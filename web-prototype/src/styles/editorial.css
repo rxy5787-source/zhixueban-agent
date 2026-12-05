@@ -186,9 +186,21 @@
 .study-workspace .home-page { min-width: 0; }
 .study-thread-navigation { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .study-thread-navigation .back-link { margin: 0; }
-.editorial-workbench .study-composer { margin-top: auto; gap: 8px; padding: 10px; }
+.study-composer-area { display: grid; min-width: 0; gap: 4px; margin-top: auto; }
+.study-composer-context { display: flex; align-items: center; gap: 4px; padding-inline: 8px; }
+.study-composer-context svg { flex: none; }
+.study-composer-context span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.editorial-workbench .study-composer { gap: 1px; padding: 3px 6px; }
 .editorial-workbench .study-intro { margin-bottom: 20px; }
-.editorial-workbench .study-composer textarea { min-height: 48px; height: 48px; max-height: 180px; }
+.editorial-workbench .study-composer .composer-input { padding: 0 8px; }
+.editorial-workbench .study-composer textarea {
+  height: clamp(24px, 3.333dvh, 40px);
+  min-height: 0;
+  line-height: 24px;
+  resize: none;
+}
+.editorial-workbench .study-composer .composer-tools,
+.editorial-workbench .study-composer .archive-target { min-height: 44px; }
 .editorial-workbench .study-composer :is(.add-file-button, .send-button) {
   display: grid;
   place-items: center;
