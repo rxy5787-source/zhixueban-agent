@@ -1,16 +1,22 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../api/generation'
 import type { PracticeHistory } from '../api/generation'
 import type { ProfileSettings } from '../api/profileSettings'
+import { AVATAR_TYPES, prepareProfileAvatar } from '../api/profileSettings'
+import { getLearningAccount } from '../api/learningAccount'
 import { onlineTrial, staticDemo } from '../deployment'
 import { Icon } from '../components/Icon'
 import { PointProgressList } from '../components/PointProgressList'
 import { Sheet } from '../components/Sheet'
-import companion from '../assets/handbook/paper-companion.svg'
 import './profile.css'
 
 type LibraryReference = { id: string; title: string }
 type Analysis = { library: LibraryReference; data?: PracticeHistory }
+
+function ProfileAvatar({ image, name }: { image: string; name: string }) {
+  const initial = Array.from(name.trim())[0]?.toLocaleUpperCase() ?? '学'
+  return <span className="avatar profile-avatar" aria-hidden="true">{image ? <img src={image} alt=""/> : initial}</span>
+}
 
 export function ProfilePage({ settings, libraries, onSave, onRecords, onSettings, onOpenTask, onLibrary, onReview }: {
   settings: ProfileSettings; libraries: LibraryReference[]; onSave: (value: ProfileSettings) => boolean
@@ -18,9 +24,14 @@ export function ProfilePage({ settings, libraries, onSave, onRecords, onSettings
   onReview: (libraryId: string) => void
 }) {
   const [panel, setPanel] = useState<'info' | 'preferences' | 'analysis' | null>(null)
-  const close = useCallback(() => setPanel(null), [])
+  const avatarRequest = useRef(0)
+  const avatarInput = useRef<HTMLInputElement>(null)
+  const close = useCallback(() => { avatarRequest.current++; setPanel(null) }, [])
   const [draft, setDraft] = useState(settings)
   const [saveError, setSaveError] = useState('')
+  const [avatarBusy, setAvatarBusy] = useState(false)
+  const [avatarError, setAvatarError] = useState('')
+  const username = getLearningAccount()
   const [history, setHistory] = useState<PracticeHistory | null>(null)
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
@@ -64,22 +75,33 @@ export function ProfilePage({ settings, libraries, onSave, onRecords, onSettings
   const weakCount = known.reduce((sum, item) => sum + item.data!.points.filter(point => point.reviewPriority).length, 0)
 
   function edit(next: 'info' | 'preferences') {
-    setDraft(settings); setSaveError(''); setPanel(next)
+    setDraft(settings); setSaveError(''); setAvatarError(''); setAvatarBusy(false); setPanel(next)
+  }
+
+  async function chooseAvatar(file: File) {
+    const request = ++avatarRequest.current
+    setAvatarBusy(true); setAvatarError('')
+    try {
+      const avatarImage = await prepareProfileAvatar(file)
+      if (request === avatarRequest.current) setDraft(value => ({ ...value, avatarImage }))
+    } catch (error) {
+      if (request === avatarRequest.current) setAvatarError(error instanceof Error ? error.message : '头像未能读取')
+    } finally {
+      if (request === avatarRequest.current) setAvatarBusy(false)
+    }
   }
 
   function save() {
+    if (avatarBusy) return
     if (!draft.nickname.trim()) { setSaveError('请填写昵称'); return }
     if (onSave({ ...draft, nickname: draft.nickname.trim(), learningGoal: draft.learningGoal.trim() })) setPanel(null)
     else setSaveError('设置未能保存，请检查浏览器的站点存储权限后重试。')
   }
 
   return <div className="profile-page page-enter">
-    <header className="handbook-section-intro profile-intro">
-      <div className="handbook-section-copy"><span className="handbook-tag">学习手帐</span><h1>我的</h1><p>记下进步，也找到下一步。</p></div>
-      <img src={companion} width="122" height="130" alt=""/>
-    </header>
+    <h1 className="sr-only">我的</h1>
     <button className="profile-card learner-card" onClick={() => edit('info')} aria-label="编辑个人信息">
-      <span className="avatar"><Icon name={settings.avatar === 'book' ? 'libraries' : settings.avatar} size={27}/></span>
+      <ProfileAvatar image={settings.avatarImage} name={username ?? settings.nickname}/>
       <span className="learner-copy"><strong>{settings.nickname}</strong><small>{settings.learningGoal || '为自己设一个学习目标'}</small><small>{staticDemo ? '仅保存在当前浏览器' : onlineTrial ? '浏览器试用空间' : '本机学习空间'}</small></span>
       <Icon name="chevron" size={17}/>
     </button>
@@ -115,8 +137,21 @@ export function ProfilePage({ settings, libraries, onSave, onRecords, onSettings
       {panel === 'info' && <form className="profile-form" onSubmit={event => { event.preventDefault(); save() }}>
         <label className="field-label" htmlFor="learner-nickname">昵称</label><input className="text-field" id="learner-nickname" maxLength={20} value={draft.nickname} onChange={event => setDraft({ ...draft, nickname: event.target.value })}/>
         <label className="field-label" htmlFor="learner-goal">学习目标</label><input className="text-field" id="learner-goal" maxLength={100} placeholder="例如：备考软件设计师" value={draft.learningGoal} onChange={event => setDraft({ ...draft, learningGoal: event.target.value })}/>
-        <fieldset className="profile-avatar-options"><legend>选择头像</legend>{(['profile', 'book', 'leaf'] as const).map(value => <label key={value}><input type="radio" name="learner-avatar" checked={draft.avatar === value} onChange={() => setDraft({ ...draft, avatar: value })}/><Icon name={value === 'book' ? 'libraries' : value}/><span>{value === 'profile' ? '学习者' : value === 'book' ? '书本' : '叶子'}</span></label>)}</fieldset>
-        {saveError && <p className="field-error" role="alert">{saveError}</p>}<p className="supporting">个人信息与偏好保存在当前浏览器中。</p><button className="primary-button" type="submit">保存信息<Icon name="check" size={17}/></button>
+        <div className="profile-avatar-editor">
+          <ProfileAvatar image={draft.avatarImage} name={username ?? draft.nickname}/>
+          <input ref={avatarInput} type="file" hidden accept={AVATAR_TYPES.join(',')} onChange={event => {
+            const file = event.target.files?.[0]
+            event.target.value = ''
+            if (file) void chooseAvatar(file)
+          }}/>
+          <button className="secondary-button" type="button" disabled={avatarBusy} onClick={() => avatarInput.current?.click()}>
+            {avatarBusy ? '正在读取…' : draft.avatarImage ? '更换头像' : '上传头像'}
+          </button>
+          {draft.avatarImage && <button className="archive-link" type="button" disabled={avatarBusy}
+            onClick={() => { setDraft(value => ({ ...value, avatarImage: '' })); setAvatarError('') }}>移除头像</button>}
+        </div>
+        {avatarError && <p className="field-error" role="alert">{avatarError}</p>}
+        {saveError && <p className="field-error" role="alert">{saveError}</p>}<p className="supporting">头像与个人信息保存在当前浏览器。</p><button className="primary-button" type="submit" disabled={avatarBusy}>保存信息<Icon name="check" size={17}/></button>
       </form>}
       {panel === 'preferences' && <form className="profile-form" onSubmit={event => { event.preventDefault(); save() }}>
         <label className="field-label" htmlFor="daily-target">每日答题目标</label><select className="text-field" id="daily-target" value={draft.dailyTarget} onChange={event => setDraft({ ...draft, dailyTarget: Number(event.target.value) })}>{[5, 10, 20, 30].map(count => <option key={count} value={count}>{count} 题</option>)}</select>

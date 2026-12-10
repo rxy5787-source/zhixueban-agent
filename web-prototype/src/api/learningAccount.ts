@@ -1,6 +1,7 @@
 let learner: string | undefined
 
 export function setLearningAccount(username: string) { learner = username }
+export function getLearningAccount() { return learner }
 
 export function learningStorageKey(key: string) {
   return learner ? `account:${learner}:${key}` : key

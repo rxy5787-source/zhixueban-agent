@@ -41,7 +41,6 @@
 .handbook-section-copy { display: flex; flex-direction: column; align-items: flex-start; gap: 7px; min-width: 0; }
 .handbook-section-copy h1 { font-size: 29px; font-weight: 900; line-height: 1.25; }
 .handbook-section-copy p { font-size: 12px; line-height: 1.6; color: var(--color-muted); }
-.profile-intro > img { width: 122px; height: auto; max-width: 41%; flex-shrink: 0; }
 .shelf-tools { display: flex; align-items: center; gap: 9px; margin-top: 16px; }
 .shelf-tools .shelf-search { min-width: 0; flex: 1; }
 .shelf-create { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; flex-shrink: 0; padding: 0 13px; border-radius: 22px; background: var(--color-primary); color: var(--color-surface); font-size: 13px; font-weight: 700; }
