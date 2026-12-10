@@ -30,7 +30,7 @@
 }
 .editorial-workbench .task-entry { min-height: var(--touch-target); padding-inline: 12px; border: 0; }
 .editorial-workbench .task-entry:hover { background: var(--color-primary-soft); }
-.editorial-workbench .study-home-link { padding-inline: 8px; margin-inline-start: -8px; text-decoration: none; }
+.editorial-workbench .header-actions { margin-inline-start: auto; }
 .editorial-workbench .bottom-nav {
   min-height: 61px;
   padding: 4px 12px calc(4px + env(safe-area-inset-bottom, 0px));

@@ -445,8 +445,7 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
     <div className="phone-frame"><div className="mobile-app mobile-app--handbook">
       <div className="app-content" inert={panel !== null} aria-hidden={panel ? true : undefined}>
         <header className="app-header">
-          {route.study && !showWelcome ? <a className="task-entry study-home-link" href={STUDY_HASH}><Icon name="back" size={17}/>首页</a>
-          : <button type="button" className="app-brand" aria-label={onlineTrial ? '知学伴 · 关于在线出题' : '知学伴 · 关于本机出题'} onClick={() => setPanel({ type: 'demo' })}>
+          {(!route.study || showWelcome) && <button type="button" className="app-brand" aria-label={onlineTrial ? '知学伴 · 关于在线出题' : '知学伴 · 关于本机出题'} onClick={() => setPanel({ type: 'demo' })}>
             <span className="handbook-brand-mark"><Icon name="libraries" size={20}/></span><strong>知学伴</strong>
           </button>}
           <div className="header-actions">
