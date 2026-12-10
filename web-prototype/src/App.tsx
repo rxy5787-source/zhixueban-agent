@@ -25,6 +25,18 @@ import { readRoute, STUDY_HASH } from './routes'
 import type { Route } from './routes'
 
 const UPLOAD_DRAFT_KEY = 'zhixue-upload-draft'
+const WELCOME_KEY = 'zhixue-welcome-seen-v1'
+function learningRoute(): Route {
+  const route = readRoute()
+  return route.destination === 'home' && !route.taskId ? { ...route, study: true } : route
+}
+
+function firstHomeVisit() {
+  if (!['', '#home', '#today'].includes(window.location.hash)) return false
+  try { return !localStorage.getItem(learningStorageKey(WELCOME_KEY)) }
+  catch { return false }
+}
+
 function uploadDraft(): { libraryId: string; requirements: string } | null {
   try {
     const value = JSON.parse(localStorage.getItem(learningStorageKey(UPLOAD_DRAFT_KEY)) ?? sessionStorage.getItem(learningStorageKey(UPLOAD_DRAFT_KEY)) ?? 'null')
@@ -52,9 +64,10 @@ type Panel = { type: 'demo' | 'target' | 'create' | 'overview' | 'settings' | 't
   | null
 
 export function App({ accountAction }: { accountAction?: ReactNode }) {
-  const [route, setRoute] = useState<Route>(readRoute)
+  const [route, setRoute] = useState<Route>(learningRoute)
+  const [showWelcome, setShowWelcome] = useState(firstHomeVisit)
   const pageRef = useRef<HTMLElement>(null)
-  const pageKey = `${route.destination}/${route.libraryId ?? route.taskId ?? (route.study ? 'study' : '')}`
+  const pageKey = `${route.destination}/${route.libraryId ?? route.taskId ?? (showWelcome ? 'welcome' : route.study ? 'study' : '')}`
   useEffect(() => { pageRef.current?.focus({ preventScroll: true }) }, [pageKey])
   const [profile, setProfile] = useState(loadProfileSettings)
   function changeProfile(value: ProfileSettings) {
@@ -149,27 +162,44 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
   useEffect(() => {
     function sync() {
       const oldHash = window.location.hash
-      setRoute(readRoute())
+      const next = learningRoute()
+      setRoute(next)
+      if (!next.study) setShowWelcome(false)
       if (oldHash === '#home/exam') {
         setRequirement(previous => previous || '生成 5 道软考综合计算题')
         window.history.replaceState(null, '', STUDY_HASH)
       }
       setPanel(oldHash === '#reports' ? { type: 'overview' } : null)
-      if (oldHash === '#today' || oldHash === '#reports') window.history.replaceState(null, '', oldHash === '#today' ? '#home' : '#profile')
+      if (['', '#home', '#today'].includes(oldHash)) window.history.replaceState(null, '', STUDY_HASH)
+      if (oldHash === '#reports') window.history.replaceState(null, '', '#profile')
     }
     sync()
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
+  useEffect(() => {
+    try { localStorage.setItem(learningStorageKey(WELCOME_KEY), '1') } catch { /* Storage can be disabled. */ }
+  }, [])
+  useEffect(() => {
+    if (!showWelcome) return
+    const timer = window.setTimeout(() => setShowWelcome(false), 1000)
+    return () => window.clearTimeout(timer)
+  }, [showWelcome])
   useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), 3200); return () => window.clearTimeout(timer) }, [notice])
 
   function navigate(destination: Destination, libraryId?: string) {
+    if (destination === 'home') {
+      openStudy()
+      return
+    }
+    setShowWelcome(false)
     setPanel(null)
     setRoute({ destination, libraryId })
     window.location.hash = `${destination}${libraryId ? `/${encodeURIComponent(libraryId)}` : ''}`
   }
 
   function openStudy() {
+    setShowWelcome(false)
     setPanel(null)
     setRoute({ destination: 'home', study: true })
     window.location.hash = STUDY_HASH
@@ -415,7 +445,7 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
     <div className="phone-frame"><div className="mobile-app mobile-app--handbook">
       <div className="app-content" inert={panel !== null} aria-hidden={panel ? true : undefined}>
         <header className="app-header">
-          {route.study ? <a className="task-entry study-home-link" href="#home"><Icon name="back" size={17}/>首页</a>
+          {route.study && !showWelcome ? <a className="task-entry study-home-link" href={STUDY_HASH}><Icon name="back" size={17}/>首页</a>
           : <button type="button" className="app-brand" aria-label={onlineTrial ? '知学伴 · 关于在线出题' : '知学伴 · 关于本机出题'} onClick={() => setPanel({ type: 'demo' })}>
             <span className="handbook-brand-mark"><Icon name="libraries" size={20}/></span><strong>知学伴</strong>
           </button>}
@@ -434,7 +464,7 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
               onBack={openStudy} onTask={openTask} onPractice={togglePractice}
               onLibrary={id => navigate('libraries',id)} onSaved={refreshLibraries}
               onRemoveQuestion={(question,libraryName)=>manageItem({kind:'question',id:question.id,label:question.prompt,libraryId:question.libraryId,libraryName})}/>
-          ) : route.study ? (
+          ) : showWelcome ? <WelcomePage/> : (
             <HomePage files={files} requirement={requirement} libraryTitle={target?.title ?? '选择知识库'} feedback={feedback}
               studyEnabled={studyEnabled} turns={studyTurns} contextTurn={contextTurn}
               missingTasks={missingStudyTasks} onMissingTask={markStudyTaskMissing}
@@ -444,7 +474,7 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
               onFiles={selectFiles} onRemove={id=>{setFiles(previous=>previous.filter(file=>file.id!==id));setFeedback('')}}
               onRequirement={value => { setRequirement(value); setFeedback('') }} onTarget={()=>setPanel({type:'target'})} onGenerate={()=>void generate()}
               onRecent={() => latest ? openTask(latest) : openTasks()}/>
-          ) : <WelcomePage onStart={openStudy}/>)}
+          ))}
           {route.destination === 'libraries' && (!route.libraryId ? <BookshelfPage libraries={libraries} loading={libraryRead.loading} error={libraryRead.error} onRetry={()=>void readLibraries()} deletedCount={deletedLibraries.length+removedItems.length} onTrash={()=>{setLibraryError('');setPanel({type:'trash'})}} onOpen={id => navigate('libraries', id)} onCreate={() => { setNameError('');setNewName('');setPanel({ type: 'create' }) }}/> : activeLibrary ? <LibraryDetailPage library={activeLibrary} onDelete={()=>{setLibraryError('');setPanel({type:'delete',libraryId:activeLibrary.id})}} onRename={()=>{setNameError('');setNewName(activeLibrary.title);setPanel({type:'rename',libraryId:activeLibrary.id})}} onRemoveItem={item=>manageItem({kind:item.study ? 'study' : item.taskId ? 'set' : 'source',id:item.taskId ?? item.id,label:item.title,libraryId:activeLibrary.id,libraryName:activeLibrary.title})} onBack={() => navigate('libraries')} onDocument={item => item.taskId ? openTask(item.taskId) : setPanel({ type: 'document', libraryId: activeLibrary.id, documentId: item.id })} onCompose={() => { setTargetId(activeLibrary.id); openStudy() }} onRecords={() => setPanel({ type: 'records', libraryId: activeLibrary.id })} onAnalysis={() => setPanel({ type: 'analysis', libraryId: activeLibrary.id })}/> : <div className="empty-state"><h1>{libraryRead.loading ? '正在读取知识库…' : libraryRead.error ? '暂时无法读取知识库' : '暂未找到这个知识库'}</h1>{libraryRead.error ? <button className="secondary-button" onClick={()=>void readLibraries()}>重新读取</button> : !libraryRead.loading && <p>若已删除，可以回到书架，在回收站恢复。</p>}<button className="primary-button" onClick={() => navigate('libraries')}>回到书架<Icon name="arrow" size={18}/></button></div>)}
           {route.destination === 'profile' && <ProfilePage settings={profile} libraries={libraries}
             onSave={changeProfile} onRecords={()=>setPanel({type:'records'})} onSettings={()=>setPanel({type:'settings'})}
