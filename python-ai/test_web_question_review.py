@@ -72,6 +72,17 @@ def test_binary_generation_uses_statement_schema_and_server_owned_options(monkey
     assert question['explanation'] == source
 
 
+def test_binary_question_cannot_disguise_an_interrogative_with_a_period(monkeypatch):
+    question = dict(candidate(), question='若 WHERE 排除了某些记录，这些记录是否仍会参与 GROUP BY。',
+                    options=TRUE_FALSE_OPTIONS, answer='A', questionType='true_false')
+    reviewer = Mock()
+    monkeypatch.setattr(review, 'request_reviews', reviewer)
+    passed, rejected = review.validate_questions([question], question['explanation'], [])
+    reviewer.assert_not_called()
+    assert not passed
+    assert '判断题题干应是可判定的陈述句' in rejected[0]['reasons']
+
+
 def test_known_duplicate_never_requests_model_review(monkeypatch):
     question = candidate()
     request_reviews = Mock()

@@ -3,7 +3,7 @@ import json
 
 from . import exam_practice
 from .job_store import Store
-from .practice_quality import standalone_issue
+from .practice_quality import binary_statement_issue, standalone_issue
 from .practice_variety import PracticePlan, question_angle
 from .schemas import TRUE_FALSE_OPTIONS
 
@@ -18,7 +18,8 @@ def eligible(item):
     rule_verified=(meta.get('reviewStatus')=='rule_verified' and meta.get('reviewMethod')==exam_practice.METHOD)
     options = item.get('options', [])
     if item.get('questionType') == 'true_false':
-        valid_options = options == list(TRUE_FALSE_OPTIONS.values()) and item.get('answer') in tuple(TRUE_FALSE_OPTIONS)
+        valid_options = (options == list(TRUE_FALSE_OPTIONS.values()) and item.get('answer') in tuple(TRUE_FALSE_OPTIONS)
+                         and not binary_statement_issue(item.get('prompt')))
     else:
         valid_options = (isinstance(options, list) and len(options) == 4
                          and all(isinstance(x, str) and x.strip() for x in options)

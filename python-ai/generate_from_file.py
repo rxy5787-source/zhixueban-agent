@@ -289,7 +289,7 @@ def generate_questions(material, question_count=None, knowledge_points=None, tim
         level = ['按资料选择', '简单', '中等', '困难'][difficulty]
         prompt = (
             f'依据编号原文生成至多{requested}道中文判断题，难度{level}。'
-            'question 是一条独立完整的陈述句，必须以句号结束，不加问号。每题只判断一个事实。'
+            'question 是一条独立完整的陈述句，必须以句号结束。禁用“是否”“能否”“是不是”等问句写法。每题只判断一个事实。'
             '正确陈述必须由选定原句直接支持。错误陈述只改动一个关键事实，必须与该原句明确矛盾。'
             '仅在有明确依据时出题，不得把原文没提到的内容当成错误。'
             '禁止直接照抄原句。写成具体情境，或改动原文中的一个条件。'

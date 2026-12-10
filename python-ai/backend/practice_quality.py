@@ -96,6 +96,17 @@ def choice_stem_issue(stem, options):
     return ''
 
 
+def binary_statement_issue(stem):
+    if not isinstance(stem, str):
+        return '判断题题干应是可判定的陈述句'
+    text = stem.strip().rstrip('。.!！')
+    if text.endswith(('?', '？', '吗', '么')) or re.search(
+        r'(?:^|[，,；;])(?:[^，,；;]{0,24}?)(?:是否|能否|可否|会不会|有没有|是不是)', text
+    ):
+        return '判断题题干应是可判定的陈述句'
+    return ''
+
+
 def standalone_issue(stem, evidence, options=None):
     if issue := choice_stem_issue(stem, options):
         return issue

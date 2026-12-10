@@ -63,11 +63,12 @@ def check_structure(q: object, *, true_false=False) -> list[str]:
         errors.append("题干为空或过短")
     opts = q.get("options")
     if true_false:
+        from backend.practice_quality import binary_statement_issue
         from backend.schemas import TRUE_FALSE_OPTIONS
         if opts != TRUE_FALSE_OPTIONS or q.get('answer') not in tuple(TRUE_FALSE_OPTIONS):
             errors.append('判断题必须使用正确和错误两个固定选项及对应答案')
-        if isinstance(q.get('question'), str) and q['question'].strip().endswith(('?', '？')):
-            errors.append('判断题题干应是可判定的陈述句')
+        if issue := binary_statement_issue(q.get('question')):
+            errors.append(issue)
     elif not isinstance(opts, dict) or set(opts) != set(LETTERS):
         errors.append("选项必须恰好包含A/B/C/D")
     else:
