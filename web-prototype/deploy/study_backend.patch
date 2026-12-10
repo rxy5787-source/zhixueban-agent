@@ -64,8 +64,8 @@
                  clientRequestId: str=Form('',pattern=r'^(?:[0-9a-f]{32})?$')):
 -    if questionType!='single_choice': raise HTTPException(422,'当前仅支持四选一单选题')
 +    is_study = questionType in study_chat.STUDY_TYPES
-+    if questionType!='single_choice' and not is_study:
-+        raise HTTPException(422,'当前支持选择题、记忆口诀、填空和资料问答。')
++    if questionType not in ('single_choice', 'true_false') and not is_study:
++        raise HTTPException(422,'当前支持单选题、判断题、记忆口诀、填空和资料问答。')
 +    if is_study and not 1 <= len(requirements.strip()) <= 1200:
 +        raise HTTPException(422,'请填写学习要求，最多 1200 字。')
 +    study_chat.validate_study_request(questionType, questionCount, requirements)
@@ -75,7 +75,7 @@
      try:
          parsed=JobRequest(fileIds=['pending'],libraryName=libraryName,subject='资料学习',questionCount=questionCount,
 -                          requirements=requirements,requireModelGeneration=True,visionFallback=True)
-+                          requirements='' if is_study else requirements,requireModelGeneration=True,visionFallback=True)
++                          requirements='' if is_study else requirements, questionType='single_choice' if is_study else questionType, requireModelGeneration=True,visionFallback=True)
 +        if is_study: parsed.requirements=requirements.strip()
      except ValidationError as exc:
          message='；'.join(error['msg'].removeprefix('Value error, ') for error in exc.errors())

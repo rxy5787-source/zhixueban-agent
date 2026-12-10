@@ -1,7 +1,7 @@
 import { learningStorageKey } from './learningAccount'
 import { api } from './generation'
 
-export type StudyKind = 'single_choice' | 'mnemonic' | 'cloze' | 'reply'
+export type StudyKind = 'single_choice' | 'true_false' | 'mnemonic' | 'cloze' | 'reply'
 export type StudyAnchor = {
   point: string; cue?: string; meaning: string; evidence: string; source: string; location: string; ocr: boolean
 }
@@ -20,8 +20,9 @@ const REQUEST_KEY = 'zhixue-study-request-v1'
 export const CLOZE_FROM_MNEMONIC = '把这段口诀的关键动作挖空考我'
 
 export function studyIntent(text: string, previous?: StudyKind): StudyKind {
-  const requested = text.replace(/(?:不要|不出|不做|不用)(?:生成)?\s*(?:选择题|单选题?|填空题?|口诀)/g, '')
+  const requested = text.replace(/(?:不要|不出|不做|不用|不需要|不含|不包含)(?:生成)?\s*(?:选择题|单选题?|判断题?|填空题?|口诀)/g, '')
   if (/填空|挖空|留空/.test(requested)) return 'cloze'
+  if (/判断题|是非题|对错题/.test(requested)) return 'true_false'
   const mnemonic = /口诀|顺口溜|记忆法/.test(requested)
   if (mnemonic && /(?:改成|编成|整理成|给我).{0,12}(?:口诀|顺口溜|记忆法)/.test(requested)) return 'mnemonic'
   if (/选择题|单选|出题|练习题|模拟题|试题|考我|[0-9一二两三四五六七八九十]+\s*道.{0,18}题/.test(requested)) return 'single_choice'
@@ -38,7 +39,7 @@ function validTurns(value: unknown): StudyTurn[] {
     item && typeof item.id === 'string' && /^[a-f0-9]{32}$/.test(item.id) &&
     typeof item.requirement === 'string' && typeof item.libraryId === 'string' &&
     typeof item.libraryName === 'string' &&
-    ['single_choice', 'mnemonic', 'cloze', 'reply'].includes(item.kind) &&
+    ['single_choice', 'true_false', 'mnemonic', 'cloze', 'reply'].includes(item.kind) &&
     Array.isArray(item.sources) && item.sources.every((source: unknown) => typeof source === 'string')
   ) : []
 }

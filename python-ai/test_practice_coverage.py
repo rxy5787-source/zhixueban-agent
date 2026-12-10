@@ -70,3 +70,5 @@ def test_named_topic_does_not_discard_the_learners_original_requirements(tmp_pat
     assert observed, store.get(ident)
     assert all(requirement in prompt for prompt in observed)
     assert store.get(ident)['state'] == 'failed'  # No candidates must not become a fake success.
+def test_follow_up_quantity_is_not_a_named_topic():
+    assert named_topics('帮我再出5道判断题') == {}

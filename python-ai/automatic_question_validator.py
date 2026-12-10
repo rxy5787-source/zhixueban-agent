@@ -55,14 +55,20 @@ def normalize(text: object) -> str:
     return re.sub(r"[^\w\u4e00-\u9fff]", "", text, flags=re.UNICODE)
 
 
-def check_structure(q: object) -> list[str]:
+def check_structure(q: object, *, true_false=False) -> list[str]:
     errors = []
     if not isinstance(q, dict):
         return ["题目不是JSON对象"]
     if not isinstance(q.get("question"), str) or len(q["question"].strip()) < 6:
         errors.append("题干为空或过短")
     opts = q.get("options")
-    if not isinstance(opts, dict) or set(opts) != set(LETTERS):
+    if true_false:
+        from backend.schemas import TRUE_FALSE_OPTIONS
+        if opts != TRUE_FALSE_OPTIONS or q.get('answer') not in tuple(TRUE_FALSE_OPTIONS):
+            errors.append('判断题必须使用正确和错误两个固定选项及对应答案')
+        if isinstance(q.get('question'), str) and q['question'].strip().endswith(('?', '？')):
+            errors.append('判断题题干应是可判定的陈述句')
+    elif not isinstance(opts, dict) or set(opts) != set(LETTERS):
         errors.append("选项必须恰好包含A/B/C/D")
     else:
         values = [opts[k] for k in LETTERS]
@@ -75,7 +81,7 @@ def check_structure(q: object) -> list[str]:
             quantities=[quantity(value) for value in values]
             if all(value is not None for value in quantities) and len(set(quantities))!=4:
                 errors.append('存在数值与单位含义相同的选项')
-    if q.get("answer") not in LETTERS:
+    if not true_false and q.get("answer") not in LETTERS:
         errors.append("标准答案必须是A/B/C/D之一")
     for name in ("explanation", "knowledgePoint"):
         if not isinstance(q.get(name), str) or not q[name].strip():

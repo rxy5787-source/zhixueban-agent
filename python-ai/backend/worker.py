@@ -121,6 +121,7 @@ class Runner:
         model_only = request.get('requireModelGeneration', False)
         auto_points = not request['points']
         history = self.store.practice_plan(job) if model_only and hasattr(self.store, 'practice_plan') else PracticePlan()
+        true_false = model_only and request.get('questionType') == 'true_false'
         context = history.instructions()
         started = time.monotonic()
         accepted, rejected, batches, coverage = [], [], [], []
@@ -231,15 +232,18 @@ class Runner:
                       '如果询问该术语的作用，题干明确写出术语名称，正确选项写原文支持的作用。'
                       '如果从情境判断使用哪个术语，四个选项使用资料中的同类术语名称，正确选项必须是该术语。'
                       '不得同时省略题干和正确选项中的考点名称；题干不得直接写出正确选项的答案。'
-                      '仅使用下方编号原文及确实支持的事实。' if scope.term else requirement)
+                      '仅使用下方编号原文及确实支持的事实。' if scope.term and not true_false else requirement)
+            if true_false and scope.term:
+                prompt += f'\n本批只考查 {scope.term}，题干必须保留这个专业术语。'
             checkpoint(f'AI生成题目 · 等待本机模型 · {label}')
             try:
                 created = generator.generate_questions(
                     part, question_count=min(4, remaining + 1) if model_only else min(3, remaining),
                     knowledge_points=points, timeout=config.MODEL_TIMEOUT, raw_candidates=True, feedback=feedback,
-                    requirements=self.choice_prompt(prompt) if model_only else prompt,
+                    requirements=self.choice_prompt(prompt) if model_only and not true_false else prompt,
                     difficulty=request.get('difficulty', 0), used_evidence=used,
-                    allow_rule_generation=not model_only, compact_source=model_only, practice_context=context)
+                    allow_rule_generation=not model_only, compact_source=model_only, practice_context=context,
+                    **({'true_false': True} if true_false else {}))
             except (Timeout, HTTPError, ValueError, KeyError, TypeError) as exc:
                 reason = '等待本机模型响应超时，请稍后重试。' if isinstance(exc, Timeout) else '模型响应失败或结构无效。'
                 rejected.append({'sourceFile': batch.source['name'], 'sourceLocation': batch.section['location'],
@@ -248,6 +252,10 @@ class Runner:
             for q in created:
                 if not isinstance(q, dict):
                     continue
+                if true_false:
+                    q['questionType'] = 'true_false'
+                else:
+                    q.pop('questionType', None)
                 if model_only and auto_points:
                     try:
                         q['knowledgePoint'] = Point(name=scope.term or q.get('knowledgePoint'),

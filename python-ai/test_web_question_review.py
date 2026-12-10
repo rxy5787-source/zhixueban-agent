@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from backend import web_question_review as review
 from backend.practice_variety import PracticePlan, REPEATED, question_angle
-from backend.schemas import JobRequest
+from backend.schemas import JobRequest, TRUE_FALSE_OPTIONS
 
 
 def test_short_answer_token_is_flagged_only_when_named_in_the_stem():
@@ -22,6 +22,54 @@ def candidate():
         'difficulty': '简单',
         'explanation': 'WHERE 按条件筛选原始数据行。',
     }
+
+
+@pytest.mark.parametrize('verdict,accepted', [
+    ({'id': 1, 'answer': 'B', 'issue': 'ok'}, True),
+    ({'id': 1, 'answer': 'A', 'issue': 'ok'}, False),
+    ({'id': 1, 'answer': 'X', 'issue': 'unsupported'}, False),
+])
+def test_true_false_requires_independent_evidence_verdict(monkeypatch, verdict, accepted):
+    question = dict(candidate(), question='SQL 的 WHERE 子句用于对分组后的结果进行筛选。',
+                    options=TRUE_FALSE_OPTIONS, answer='B', questionType='true_false')
+    reviewer = Mock(return_value=[verdict])
+    monkeypatch.setattr(review, 'request_reviews', reviewer)
+    passed, rejected = review.validate_questions([question], question['explanation'], [])
+    reviewer.assert_called_once()
+    assert bool(passed) is accepted
+    assert bool(rejected) is not accepted
+    if accepted:
+        assert passed[0]['evidenceQuote'] == question['explanation']
+
+
+def test_binary_questions_require_explicit_type_and_fixed_options():
+    fields = dict(fileIds=['file'], libraryName='SQL', subject='SQL', requirements='生成两道判断题')
+    assert JobRequest(**fields, questionType='true_false').questionType == 'true_false'
+    with pytest.raises(ValidationError):
+        JobRequest(**fields)
+    with pytest.raises(ValidationError):
+        JobRequest(**dict(fields, requirements='出一道判断题和一道选择题'), questionType='true_false')
+    assert review.validator.check_structure(dict(candidate(), answer='C'), true_false=True)
+
+
+def test_binary_generation_uses_statement_schema_and_server_owned_options(monkeypatch):
+    import generate_from_file as generator
+
+    source = candidate()['explanation']
+    response = Mock()
+    response.json.return_value = {'message': {'content': '''
+        {"questions":[{"sourceIndex":0,"question":"WHERE 子句在分组后筛选聚合结果。",
+                       "answer":"B","knowledgePoint":"WHERE","difficulty":"简单"}]}
+    '''}}
+    post = Mock(return_value=response)
+    monkeypatch.setattr(generator.requests, 'post', post)
+    monkeypatch.setattr(generator, 'checked_model_response', Mock())
+    [question] = generator.generate_questions(source, question_count=1, true_false=True, raw_candidates=True)
+    schema = post.call_args.kwargs['json']['format']['properties']['questions']['items']['properties']
+    assert 'options' not in schema and schema['answer']['enum'] == ['A', 'B']
+    assert 'pattern' in schema['question']
+    assert question['options'] == TRUE_FALSE_OPTIONS
+    assert question['explanation'] == source
 
 
 def test_known_duplicate_never_requests_model_review(monkeypatch):

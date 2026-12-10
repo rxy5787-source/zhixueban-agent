@@ -69,7 +69,7 @@ export function PracticePage({ taskId, questions, onExit }: { taskId: string; qu
     <div className="practice-top"><button className="back-link" onClick={onExit}><Icon name="back" size={18}/>结束练习</button><span>第 {index + 1} / {sessionQuestions.length} 题</span></div>
     <progress aria-label="练习进度" value={index + (submitted ? 1 : 0)} max={sessionQuestions.length}/>
     <article className="generated-question practice-card">
-      <p className="question-metadata">单选题</p>
+      <p className="question-metadata">{question.questionType === 'true_false' ? '判断题' : '单选题'}</p>
       <h2 ref={heading} tabIndex={-1}>{question.prompt}</h2>
       <form onSubmit={event => {
         event.preventDefault()

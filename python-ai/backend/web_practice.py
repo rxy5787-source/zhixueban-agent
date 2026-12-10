@@ -60,6 +60,9 @@ def save_session(db, submission, task_id, library_id, questions, now):
     by_id = {question['id']: question for question in questions}
     if any(answer.questionId not in by_id for answer in submission.answers):
         raise HTTPException(409, '题目已不可练习，请返回题目集重新开始')
+    if any(answer.answer not in 'AB' and by_id[answer.questionId].get('questionType') == 'true_false'
+           for answer in submission.answers):
+        raise HTTPException(422, '判断题只能选择正确或错误')
 
     correct_count = 0
     points = {}

@@ -240,7 +240,7 @@ def split_text(text):
 # 8. 调用千问自动生成题目
 # =====================================
 
-def generate_questions(material, question_count=None, knowledge_points=None, timeout=600, raw_candidates=False, feedback=None, requirements="", difficulty=0, used_evidence=None, allow_rule_generation=True, compact_source=False, practice_context=""):
+def generate_questions(material, question_count=None, knowledge_points=None, timeout=600, raw_candidates=False, feedback=None, requirements="", difficulty=0, used_evidence=None, allow_rule_generation=True, compact_source=False, practice_context="", true_false=False):
 
     requested = question_count or QUESTIONS_PER_PART
     # Evidence is copied by index; a small model must not freely rewrite it.
@@ -254,11 +254,11 @@ def generate_questions(material, question_count=None, knowledge_points=None, tim
     if not segments:return []
     requested=min(requested,len(segments))
     from backend.literal_evidence import question_hints,questions_from_facts
-    grounded=questions_from_facts(segments,knowledge_points,requested,difficulty,requirements) if allow_rule_generation else []
+    grounded=questions_from_facts(segments,knowledge_points,requested,difficulty,requirements) if allow_rule_generation and not true_false else []
     if grounded and allow_rule_generation:
         if AUDIT:AUDIT('rule_generation',{'method':'source_quantity_template_v1','questions':grounded})
         return grounded
-    hints=question_hints(segments)
+    hints=[] if true_false else question_hints(segments)
     planned={hint['sourceIndex']:hint['questionFocus'] for hint in hints}
     quantity_only=len(planned)==len(segments)
     point_names = [p["name"] for p in knowledge_points] if knowledge_points else None
@@ -283,7 +283,30 @@ def generate_questions(material, question_count=None, knowledge_points=None, tim
         prompt += '\n原文明示的数量规则可以按以下方向提问，请据原文作答并生成四个互异的数量选项，不要考查句子编号：'+json.dumps(hints,ensure_ascii=False)
     if quantity_only:
         prompt += '\n本段题干已按原文完整条件和动作确定。只为各 sourceIndex 的既定题干生成四个互异的数量选项、标准答案、知识点和难度，不要自行改写题干。'
-    if compact_source:
+    if true_false:
+        from backend.schemas import TRUE_FALSE_OPTIONS
+        source = '\n'.join(f'{i}: {unit}' for i, unit in enumerate(segments))
+        level = ['按资料选择', '简单', '中等', '困难'][difficulty]
+        prompt = (
+            f'依据编号原文生成至多{requested}道中文判断题，难度{level}。'
+            'question 是一条独立完整的陈述句，必须以句号结束，不加问号。每题只判断一个事实。'
+            '正确陈述必须由选定原句直接支持。错误陈述只改动一个关键事实，必须与该原句明确矛盾。'
+            '仅在有明确依据时出题，不得把原文没提到的内容当成错误。'
+            '禁止直接照抄原句。写成具体情境，或改动原文中的一个条件。'
+            '示例：依据“安全门只在设备断电后解锁”，可出“设备仍通电时，安全门就能解锁。”（B）'
+            '或“若设备还未断电，操作员须等断电才能解锁安全门。”（A）。示例仅说明写法。'
+            '省略图表题、残句和原文编号类题。每题引用不同的原文编号。'
+            'answer 用 A 表示正确，B 表示错误。只输出 JSON 的 questions 数组。'
+            f'\n要求：{requirements}\n编号资料：\n{source}'
+        )
+        if point_names:
+            prompt += '\n知识点限用：' + '、'.join(point_names)
+        if feedback:
+            prompt += '\n避免上一批的问题：' + feedback
+            if '题干直接复制' in feedback and not re.search(r'只出正确|全是正确|答案(?:全部|都|均)(?:为|是)正确', requirements):
+                prompt += ('\n本次重试优先生成答案 B 的题。保留相同的考点术语，'
+                           '用与编号原文明显矛盾的条件、对象或顺序替换原文的一项内容。')
+    elif compact_source:
         source = '\n'.join(f'{i}: {unit}' for i, unit in enumerate(segments))
         level = ['按资料选择', '简单', '中等', '困难'][difficulty]
         prompt = f'''依据资料，按要求出至多{requested}道四选一单选题，难度{level}。优先给出任务或现象，考判断该用哪个部件、机制或规则。四个选项要互不重复，优先采用易混的同类概念。题干条件完整、以问号结尾且不含答案。每题引用不同的原文编号，覆盖不同考点。knowledgePoint写简短的专业术语；sourceIndex填写直接支持答案的原文编号。跳过残句、缺条件的公式和图表；依据不足可少出。禁止考题号或原文位置。只输出JSON。
@@ -317,7 +340,13 @@ def generate_questions(material, question_count=None, knowledge_points=None, tim
             prompt += '\n' + practice_context + '\n先从编号资料选出全新的事实，再写能由该句直接解答的题目。'
     text = {"type":"string","minLength":1}
     props = {"sourceIndex":{"type":"integer","enum":list(range(len(segments)))},"question":text,"options":{"type":"object","properties":{x:text for x in "ABCD"},"required":list("ABCD"),"additionalProperties":False},"answer":{"type":"string","enum":list("ABCD")},"knowledgePoint":{"type":"string","enum":point_names} if point_names else text,"difficulty":{"type":"string","enum":(["简单","中等","困难"] if not difficulty else [["简单","中等","困难"][difficulty-1]])}}
-    props['question']={'type':'string','minLength':6,'pattern':'[？?]$'}
+    props['question']={'type':'string','minLength':6}
+    if true_false:
+        props.pop('options')
+        props['question']['pattern'] = r'^[^？?\r\n]+[。.]$'
+        props['answer'] = {'type': 'string', 'enum': list(TRUE_FALSE_OPTIONS)}
+    else:
+        props['question']['pattern'] = '[？?]$'
     if quantity_only:props.pop('question')
     schema = {"type":"object","properties":{"questions":{"type":"array","minItems":0,"maxItems":requested,"items":{"type":"object","properties":props,"required":list(props),"additionalProperties":False}}},"required":["questions"],"additionalProperties":False}
     data = {"model":MODEL_NAME,"messages":[{"role":"user","content":prompt}],"stream":False,"think":False,"format":schema,"options":{"temperature":0.35 if compact_source else 0.6,"num_ctx":4096,"num_predict":1400 if compact_source else 1600}}
@@ -350,6 +379,8 @@ def generate_questions(material, question_count=None, knowledge_points=None, tim
         if isinstance(question,dict):
             index=question.pop('sourceIndex',None)
             question['explanation']=segments[index] if type(index) is int and 0<=index<len(segments) else ''
+            if true_false:
+                question['options'] = dict(TRUE_FALSE_OPTIONS)
             if type(index) is int and index in planned:
                 question['question']=planned[index]
                 question['questionConstruction']='source_quantity_template_v1'
@@ -369,7 +400,7 @@ def generate_questions(material, question_count=None, knowledge_points=None, tim
         if not isinstance(options, dict):
             continue
 
-        required_options = {"A", "B", "C", "D"}
+        required_options = set(TRUE_FALSE_OPTIONS) if true_false else {"A", "B", "C", "D"}
 
         if not required_options.issubset(options.keys()):
             continue

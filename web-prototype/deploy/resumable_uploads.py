@@ -77,13 +77,14 @@ def view(db, ident):
 def begin(ident: str, plan: UploadPlan):
     checked_id(ident)
     web_api.check_library_id(plan.libraryId)
-    if plan.questionType != 'single_choice' and plan.questionType not in study_chat.STUDY_TYPES:
-        raise HTTPException(422, '当前支持选择题、记忆口诀、填空和资料问答。')
+    is_study = plan.questionType in study_chat.STUDY_TYPES
+    if plan.questionType not in ('single_choice', 'true_false') and not is_study:
+        raise HTTPException(422, '当前支持单选题、判断题、记忆口诀、填空和资料问答。')
     study_chat.validate_study_request(plan.questionType, plan.questionCount, plan.requirements)
     try:
         JobRequest(fileIds=['pending'], libraryName=plan.libraryName, subject='资料学习',
-                   questionCount=plan.questionCount,
-                   requirements=plan.requirements if plan.questionType == 'single_choice' else '')
+                   questionCount=plan.questionCount, questionType='single_choice' if is_study else plan.questionType,
+                   requirements='' if is_study else plan.requirements)
     except ValidationError as exc:
         raise HTTPException(422, '；'.join(error['msg'].removeprefix('Value error, ') for error in exc.errors())) from exc
     if sum(file.size for file in plan.files) > 25 * 1024 * 1024:

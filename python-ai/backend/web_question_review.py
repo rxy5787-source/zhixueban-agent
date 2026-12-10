@@ -111,7 +111,8 @@ def request_reviews(candidates, units):
     cited = {task['evidence'] for task in tasks}
     other_source = '\n'.join(unit for unit in units if unit not in cited)
     prompt = (
-        '独立检查每题的四个选项。只有本题 evidence 支持唯一答案才用 ok。'
+        '独立检查每题的选项。只有本题 evidence 支持唯一答案才用 ok。'
+        '若选项为 A 正确、B 错误，则核验陈述。证据直接支持时选 A，明确矛盾时选 B，没有说明时返回 unsupported。'
         '其他资料与其他题的引文可以用来发现冲突，不能代替本题 evidence。'
         '多解用 ambiguous，证据不足用 unsupported，题意或选项无法判定用 vague。'
         '仅当题干引用了缺失的图或表且必须看图表才能作答时用 visual。'
@@ -147,20 +148,21 @@ def validate_questions(questions, source, previous, practice_plan=None, on_model
     evidence = {}
     previous_evidence = {evidence_key(q['evidenceQuote']) for q in previous if 'evidenceQuote' in q}
     for ident, q in enumerate(questions, 1):
-        reasons = errors[ident] = validator.check_structure(q)
+        true_false = isinstance(q, dict) and q.get('questionType') == 'true_false'
+        reasons = errors[ident] = validator.check_structure(q, true_false=true_false)
         if reasons:
             continue
         answer = validator.normalize(q['options'][q['answer']])
         stem = validator.normalize(q['question'])
         generic = GENERIC_ANSWER.fullmatch(answer)
         quote, citation_issue = check_citation(q, units)
-        if leaks_answer(q['question'], q['options'][q['answer']]):
+        if not true_false and leaks_answer(q['question'], q['options'][q['answer']]):
             reasons.append('题干直接包含正确选项，泄露答案')
         elif generic and generic[1] in stem and re.search(r'什么方式|哪种方式|方式是什么|属于哪(?:种|类)', stem):
             reasons.append('正确选项只是复述题干中的类别名称，缺少可区分的考点')
         elif citation_issue:
             reasons.append(citation_issue)
-        elif issue := evidence_conflict(q['question'], quote, q['options'][q['answer']]):
+        elif not true_false and (issue := evidence_conflict(q['question'], quote, q['options'][q['answer']])):
             reasons.append(issue)
         elif issue := standalone_issue(q['question'], quote, list(q['options'].values())):
             reasons.append(issue)
@@ -172,7 +174,7 @@ def validate_questions(questions, source, previous, practice_plan=None, on_model
             reasons.append(REPEATED)
         else:
             evidence[ident] = quote
-            literal = review_quantity(q, source)
+            literal = None if true_false else review_quantity(q, source)
             if literal:
                 literals[ident] = literal
                 if validator.AUDIT:

@@ -166,12 +166,12 @@ export function StudyTurnCard({ turn, onOpen, onSaved, onPrompt, onRetry, revisi
       {!task && !error && <p className="study-status" role="status">正在读取任务…</p>}
       {task && isActiveTask(task) && <div>
         <p className="study-status" role="status"><Icon name="clock" size={16}/>{error ? '正在重连任务状态…' : task.stage}</p>
-        {turn.kind === 'single_choice' && <button className="archive-link" onClick={() => onOpen(task.taskId)}>查看任务进度</button>}
+        {(turn.kind === 'single_choice' || turn.kind === 'true_false') && <button className="archive-link" onClick={() => onOpen(task.taskId)}>查看任务进度</button>}
       </div>}
       {error && <div className="generation-error" role="alert"><p>{error}</p><button className="archive-link" onClick={() => setAttempt(value => value + 1)}>重新查询</button></div>}
       {task?.study?.result && <StudyResultCard task={task} onSaved={onSaved} onPrompt={onPrompt}/>}
       {task && !task.study && task.acceptedQuestionCount > 0 && <article className="study-result">
-        <header><span>选择题</span><h2>{task.acceptedQuestionCount} 道可练习题</h2></header>
+        <header><span>{turn.kind === 'true_false' ? '判断题' : '选择题'}</span><h2>{task.acceptedQuestionCount} 道可练习题</h2></header>
         {task.availableQuestions?.[0] && <p className="study-reply">{task.availableQuestions[0].prompt}</p>}
         <div className="study-actions"><button className="secondary-button" onClick={() => onOpen(task.taskId, true)}>开始练习</button>
           <button className="archive-link" onClick={() => onOpen(task.taskId)}>查看题目集</button></div>

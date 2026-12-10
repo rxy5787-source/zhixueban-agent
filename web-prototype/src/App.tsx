@@ -328,6 +328,10 @@ export function App({ accountAction }: { accountAction?: ReactNode }) {
     const inStudy = studyEnabled && (!!files.length || !!parent)
     const intent = studyIntent(message, parent?.kind)
     const studyKind = inStudy ? intent : 'single_choice'
+    if (intent === 'true_false' && !inStudy) {
+      setFeedback(studyEnabled ? '请添加资料，或在已有资料的对话中生成判断题。' : '当前服务尚未接入判断题。')
+      return
+    }
     if ((intent === 'mnemonic' || intent === 'cloze') && !inStudy) {
       setFeedback(studyEnabled ? '请先添加资料，再生成口诀或填空。' : '当前服务尚未接入口诀和填空，请打开新版学习对话预览。')
       return

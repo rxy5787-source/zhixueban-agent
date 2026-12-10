@@ -5,6 +5,7 @@ from . import exam_practice
 from .job_store import Store
 from .practice_quality import standalone_issue
 from .practice_variety import PracticePlan, question_angle
+from .schemas import TRUE_FALSE_OPTIONS
 
 OWNER = 'web-local'
 
@@ -15,10 +16,15 @@ def candidates(job):
 def eligible(item):
     meta=item.get('ai',{})
     rule_verified=(meta.get('reviewStatus')=='rule_verified' and meta.get('reviewMethod')==exam_practice.METHOD)
+    options = item.get('options', [])
+    if item.get('questionType') == 'true_false':
+        valid_options = options == list(TRUE_FALSE_OPTIONS.values()) and item.get('answer') in tuple(TRUE_FALSE_OPTIONS)
+    else:
+        valid_options = (isinstance(options, list) and len(options) == 4
+                         and all(isinstance(x, str) and x.strip() for x in options)
+                         and len(set(options)) == 4 and item.get('answer') in ('A', 'B', 'C', 'D'))
     return ((meta.get('reviewStatus')=='auto_prechecked' or rule_verified) and meta.get('textOnly') is True
-            and not meta.get('visualAssisted') and len(item.get('options',[]))==4
-            and len(set(item['options']))==4 and all(isinstance(x,str) and x.strip() for x in item['options'])
-            and item.get('answer') in ('A','B','C','D')
+            and not meta.get('visualAssisted') and valid_options
             and bool(item.get('prompt')) and bool(item.get('explanation')) and bool(item.get('points'))
             and not standalone_issue(item['prompt'],item['explanation'],item['options'])
             and bool(meta.get('questionId')) and bool(meta.get('sourceFileId')))
@@ -93,6 +99,8 @@ class WebStore(Store):
                 item = json.loads(row['payload'])
                 if (('set', row['task_id']) in removed or ('question', item['id']) in removed
                         or not eligible(item) or not item['ai'].get('evidenceQuote')):
+                    continue
+                if item.get('questionType', 'single_choice') != job['request'].get('questionType', 'single_choice'):
                     continue
                 chosen = outcomes.get((row['task_id'], item['id']))
                 recent.append({

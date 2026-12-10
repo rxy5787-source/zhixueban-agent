@@ -72,6 +72,8 @@ def upload(files:list[UploadFile],owner=Depends(identity)):
 
 @app.post('/api/ai/jobs',status_code=202)
 def create(request:JobRequest,owner=Depends(identity)):
+    if request.questionType != 'single_choice':
+        raise HTTPException(422, '此入口仅支持四选一单选题，判断题请使用网页端学习对话')
     if len(set(request.fileIds))!=len(request.fileIds):raise HTTPException(422,'文件重复')
     if len({x.name for x in request.points})!=len(request.points):raise HTTPException(422,'知识点重复')
     if any(not store.file(x,owner) for x in request.fileIds):raise HTTPException(404,'资料不存在或不属于当前账号')

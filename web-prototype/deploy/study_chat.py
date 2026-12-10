@@ -67,7 +67,7 @@ class FollowUp(BaseModel):
     parentId: str = Field(pattern=r'^[a-f0-9]{32}$')
     requestId: UUID
     requirement: str = Field(min_length=1, max_length=1200)
-    kind: Literal['single_choice', 'mnemonic', 'cloze', 'reply']
+    kind: Literal['single_choice', 'true_false', 'mnemonic', 'cloze', 'reply']
     questionCount: int = Field(default=3, ge=1, le=12)
 
 
@@ -101,13 +101,15 @@ def follow_up(value: FollowUp):
         'requirements': value.requirement, 'questionCount': value.questionCount,
     }
     job_request.pop('studyKind', None)
+    job_request['questionType'] = 'true_false' if value.kind == 'true_false' else 'single_choice'
     if value.kind in STUDY_TYPES:
         validate_study_request(value.kind, value.questionCount, value.requirement)
         job_request['studyKind'] = value.kind
     else:
         try:
             parsed = web_api.JobRequest(fileIds=files, libraryName=parent_request['libraryName'], subject='资料学习',
-                                        requirements=value.requirement, questionCount=value.questionCount)
+                                        requirements=value.requirement, questionCount=value.questionCount,
+                                        questionType=value.kind)
             job_request['difficulty'] = parsed.difficulty
         except ValidationError as exc:
             raise HTTPException(422, '；'.join(error['msg'].removeprefix('Value error, ') for error in exc.errors())) from exc

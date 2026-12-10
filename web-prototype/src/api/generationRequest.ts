@@ -28,7 +28,7 @@ export function readGenerationRequest(requirement: string, hasFiles: boolean, de
   const text = requirement.normalize('NFKC').trim()
   const count = questionCount(text, defaultCount ?? (hasFiles ? 3 : 5))
   if (!Number.isInteger(count) || count < 1 || count > 12) {
-    return { error: '每次支持 1–12 道单选题。请在要求中调整题量，例如“生成 5 道单选题”。' }
+    return { error: '每次支持 1–12 道题。请在要求中调整题量，例如“生成 5 道判断题”。' }
   }
   if (hasFiles) return { kind: 'material', questionCount: count }
 
@@ -42,7 +42,7 @@ export function readGenerationRequest(requirement: string, hasFiles: boolean, de
   if (!topics.length && !mixed && !generic) {
     return { error: '请添加与学习需求相关的资料，例如课件、笔记或图片，再发送。' }
   }
-  if (/填空|多选|判断题|简答题|问答题|论述题/.test(text)) {
+  if (/填空|多选|判断题|是非题|对错题|简答题|问答题|论述题/.test(text)) {
     return { error: '计算题目前按单选题生成。可以改写为“生成 3 道软考补码单选题”。' }
   }
   return { kind: 'exam', questionCount: count, topic: mixed ? 'mixed' : topics[0] ?? 'mixed' }
